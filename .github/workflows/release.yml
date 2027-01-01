@@ -1,0 +1,98 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v1.0.0)"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_VERSION" ]; then
+            VERSION="$INPUT_VERSION"
+          else
+            VERSION="$REF_NAME"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "zip_name=VideoWallpaper-${VERSION}-macos-universal.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Build universal macOS release
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          chmod +x scripts/build-release.sh
+          ./scripts/build-release.sh "$VERSION" dist
+
+      - name: Verify universal binary and signature
+        run: |
+          lipo -info dist/VideoWallpaper.app/Contents/MacOS/VideoWallpaper
+          codesign --verify --deep --strict dist/VideoWallpaper.app
+
+      - name: Generate checksums and release notes
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          ZIP_NAME: ${{ steps.meta.outputs.zip_name }}
+        run: |
+          (cd dist && shasum -a 256 "$ZIP_NAME" > SHA256SUMS.txt)
+          SHA256="$(awk '{print $1}' dist/SHA256SUMS.txt)"
+          cat > dist/release-notes.md <<EOF
+          ## macOS Video Wallpaper ${VERSION}
+
+          极简原生 macOS 动态视频壁纸菜单栏应用（零第三方依赖，纯 Swift / AppKit / AVFoundation）。
+
+          ### 支持环境
+          - **架构**：Universal Binary（原生支持 \`Apple Silicon arm64\` 与 \`Intel x86_64\`）
+          - **系统**：macOS 12.0+
+
+          ### 安装步骤
+          1. 下载下方附件 **\`${ZIP_NAME}\`** 并解压。
+          2. 将 \`VideoWallpaper.app\` 拖入「应用程序」（\`/Applications\`）。
+          3. 由于未使用 Apple 付费开发者账号公证，首次打开前在终端执行一次以移除下载隔离标记：
+             \`\`\`bash
+             xattr -dr com.apple.quarantine /Applications/VideoWallpaper.app
+             \`\`\`
+          4. 双击打开 \`VideoWallpaper.app\`，首次启动会自动弹出视频选择框（未选中视频前不会黑屏覆盖桌面）。
+          5. 选好视频后，点击右上角菜单栏图标可控制暂停/静音/填充模式，并可勾选「开机自动启动」。
+
+          ### 文件校验
+          - 文件名：\`${ZIP_NAME}\`
+          - SHA-256：\`${SHA256}\`
+
+          ### 主要更新
+          - 通过 GitHub Actions 在 \`macos-latest\` 上自动构建 Universal Binary 并发布 Release
+          - 优化首次启动体验：无初始视频时不创建黑色桌面窗口，直接弹出文件选择器
+          - 在 \`Info.plist\` 中声明 \`LSMinimumSystemVersion\` 为 \`12.0\`
+          EOF
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          ZIP_NAME: ${{ steps.meta.outputs.zip_name }}
+        run: |
+          gh release create "$VERSION" \
+            "dist/${ZIP_NAME}" \
+            "dist/SHA256SUMS.txt" \
+            --target "$GITHUB_SHA" \
+            --title "${VERSION} - macOS Universal (Apple Silicon & Intel)" \
+            --notes-file dist/release-notes.md
