@@ -122,7 +122,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         configurePlayer()
         setupStatusItem()
         setupObservers()
-        rebuildWindows()
 
         if let videoURL = resolveInitialVideoURL() {
             loadVideo(url: videoURL)
@@ -228,6 +227,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let templateItem = AVPlayerItem(asset: asset)
         playerLooper = AVPlayerLooper(player: queuePlayer, templateItem: templateItem)
 
+        if windows.isEmpty {
+            rebuildWindows()
+        }
+
         if !userPaused && !systemPaused {
             queuePlayer.play()
         }
@@ -298,6 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func handleScreenParametersChanged(_ notification: Notification) {
+        guard currentVideoURL != nil || !windows.isEmpty else { return }
         logLine("[VideoWallpaper] Screen parameters changed, rebuilding windows")
         rebuildWindows()
     }

@@ -15,15 +15,22 @@
 
 ## 系统要求
 
-- macOS 12.0+
-- Xcode Command Line Tools（用于 `swiftc` 编译）：
-  ```bash
-  xcode-select --install
-  ```
+- macOS 12.0+（通用二进制，原生支持 Apple Silicon M1–M4 与 Intel Mac）
+- 若选择源码编译安装，还需 Xcode Command Line Tools（`xcode-select --install`）
 
 ## 快速开始
 
-### 1. 克隆并安装
+### 方式一：直接下载预编译版本（推荐，无需 Xcode）
+
+1. 前往 [Releases](https://github.com/panicake/macos-video-wallpaper/releases) 下载最新的 `VideoWallpaper-v1.0.0-macos-universal.zip`（通用二进制，原生支持 Apple Silicon M1–M4 与 Intel Mac，macOS 12.0+）。
+2. 解压后将 `VideoWallpaper.app` 拖入「应用程序」（`/Applications`）。
+3. 由于本项目为开源免费软件，未使用 Apple 付费开发者账号公证，首次打开前需在终端运行一次解除 macOS 下载隔离标记：
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/VideoWallpaper.app
+   ```
+4. 双击打开 `VideoWallpaper.app`，首次启动会自动弹出视频选择框；选好视频后可点击右上角菜单栏图标勾选「开机自动启动」。
+
+### 方式二：源码一键编译安装（需 Xcode Command Line Tools）
 
 ```bash
 git clone https://github.com/panicake/macos-video-wallpaper.git
@@ -85,6 +92,7 @@ cd macos-video-wallpaper
 ├── Resources/
 │   └── Info.plist            # App Bundle 元信息
 ├── scripts/
+│   ├── build-release.sh      # 编译 Universal Binary (arm64 + x86_64) 并打包 Release zip
 │   ├── install.sh            # 一键编译、签名、配置自启并运行
 │   └── uninstall.sh          # 一键卸载（支持 --purge）
 ├── LICENSE                   # MIT License
